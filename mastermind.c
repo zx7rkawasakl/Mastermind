@@ -37,7 +37,7 @@ int verif_proposition(char prop[])
     }
     for(int i = 0 ; i < PIN ; i++) // On verifie pour chacun des 4 caractère de la proposition.
     {
-        if((*(prop + i) < 48) || (*(prop + i) > 48 + VALUE)) // Si le caractère n'est pas un chiffre compris entre 0 et VALUE (inclus) alors la proposition est invalide.
+        if((*(prop + i) < 48) || (*(prop + i) >= 48 + VALUE)) // Si le caractère n'est pas un chiffre compris entre 0 et VALUE (inclus) alors la proposition est invalide.
         {
             return 0;
         }
@@ -46,13 +46,12 @@ int verif_proposition(char prop[])
 }
 
 char* compute_result(char solution[],char proposition[],char result[]){
-    int pile=0;            //rang d'ecriture dans result
-    int k=0;
-    char tab[PIN+1]="0";
-    int test=0;
+    int pile=0;   //rang d'ecriture dans result
+    int sol_utilise[PIN] = {0};
+    int prop_utilise[PIN] = {0};
     for (int i =0; i<PIN; i++)
     {
-        *(result +i) = 95;
+        *(result +i) = 95; // on initialise result à "____"
     }
     for(int i=0; i<PIN;i++) //Test de bonne valeur à la bonne position.
     {
@@ -60,28 +59,23 @@ char* compute_result(char solution[],char proposition[],char result[]){
         {
             result[pile]='X';
             pile++;
-            tab[i]=solution[i];
+            sol_utilise[i] = 1;
+            prop_utilise[i] = 1;
         }
     }
-    for(int i=0; i<PIN;i++)
+    for(int i=0; i<PIN;i++) // parcours de la proposition
     {
-        for (int j=0; j<PIN;j++)
+        if (prop_utilise[i] == 0)
         {
-            if (solution[i]==proposition[j]) //Test de bonne valeur à une mauvaise position
+            for (int j=0; j<PIN;j++) // parcours de la solution
             {
-                for(int l=0; l < PIN; l++)
+                if (sol_utilise[j] == 0 && proposition[i] == solution[j]) //Si la valeur que l'on test à déja été déclaré comme bonne bien placée alors elle ne peut pas faire l'objet d'un test pour bonne mal placée.
                 {
-                    if (tab[l]==solution[i]) //Si la valeur que l'on test à déja été déclaré comme bonne bien placée alors elle ne peut pas faire l'objet d'un test pour bonne mal placée.
-                    {
-                        test=1;
-                    }
+                    result[pile] = 'O';
+                    pile++;
+                    sol_utilise[j] = 1;
+                    break;
                 }
-                if (test==0)
-                {
-                    result[pile+k]='O';
-                    k++;
-                }
-            test=0;
             }
         }
     }
@@ -103,23 +97,30 @@ int compute_score(char result[])
     int cpt_X = 0;
     for (int i =0; i < PIN; i++)
     {
-        if (*(result + i) == 88)
+        if (*(result + i) == 88) // compte le nombre de X
         {
             cpt_X++;
         }
-        else if (*(result + i) == 79)
+        else if (*(result + i) == 79) // compte le nombre de O
         {
             cpt_O++;
         }
     }
-    return 10*cpt_X + cpt_O;
+    return 10*cpt_X + cpt_O; // Calcul de la formule: S = 10 *|X| + |O|
 }
 
 
-/*int div_eul()
+char* indice_base_value(int i, char result[])
 {
-
-}*/
+    for (int k = 0; k < PIN; k++)
+    {
+        int p = puissance(VALUE, PIN - 1 - k);
+        *(result + k) = 48 + i / p;   // i = result[0] * VALUE^(PIN-1) + reste1; puis reste1 = result[1] * VALUE^(PIN-2) + reste2 etc...
+        i = i % p;
+    }
+    *(result + PIN) = '\0';
+    return result;
+}
 
 int machine_eliminate(char proposition[], char solution[], char result[])
 {
@@ -129,24 +130,33 @@ int machine_eliminate(char proposition[], char solution[], char result[])
     cand[i] = 1;
     }
     char* P = machine_random(proposition);
-    int s = compute_score(compute_result(solution,proposition,result));
+    int s = compute_score(compute_result(solution,P,result));
     int essai = 1;
+    printf("Proposition  %s\n %s\n Calcul du score : %d\n Nombre d'essai restant : %d\n",  P, result, s, CHANCES-essai);
+    int k = 0; // k permet de suivre la place du dernier candidat dont la valeur est 1
     while ((s != 40) && (essai < CHANCES))
     {
         for (int i = 0; i < NB_COMB ;i++)
         {
-            //char C = ;
-            if (compute_score(compute_result(C,proposition,result)) != s)
+            if (*(cand + i) == 1) // on ne reprend pas les candidats deja eliminés precedement
             {
-                cand[i] = 0;
+                char C[PIN + 1];
+                if (compute_score(compute_result(indice_base_value(i,C),P,result)) != s)
+                {
+                    *(cand + i) = 0;
+                }
+                else
+                {
+                    k = i;
+                }
             }
         }
-        //P = ;
-        s = compute_score(compute_result(solution,proposition,result));
+        P = indice_base_value(k, proposition);
+        s = compute_score(compute_result(solution,P,result));
         essai++;
+        printf("Proposition  %s\n %s\n Calcul du score : %d\n Nombre d'essai restant : %d\n",  P, result, s, CHANCES-essai);
     }
-    return 0;
-
+    return essai;
 }
 
 
@@ -185,55 +195,61 @@ int main(int argc, char* argv[]) {
     printf("Choisissez votre mode de jeu,\n 1: Résolution manuelle\n 2: Résolution aléatoire\n 3: Résolution optimal\n");
     fscanf(input, "%d", &mode_jeu);
 
-    for (int i=0; i<CHANCES; i++) {
+
+    if (mode_jeu == 3) // le mode de jeu est hors de notre boucle for car il effectue deja les itterations dans la fonction grace au while
+    {
+        int nb = machine_eliminate(proposition,solution,result);
+        printf("Solution trouvée en : %d essai\n", nb);
+    }
+    else
+    {
+        for (int i=0; i<CHANCES; i++) {
     
-        // fscanf returns the number of read elements: stop at the end of file
-        if (mode_jeu == 1)
-        {
-            if (fscanf(input, "%s", proposition) != 1) 
+            // fscanf returns the number of read elements: stop at the end of file
+            if (mode_jeu == 1)
             {
+                if (fscanf(input, "%s", proposition) != 1) 
+                {
+                    break;
+                }
+            }
+            else if (mode_jeu == 2)
+            {
+                machine_random(proposition);
+            }
+        
+        
+            printf("Proposition : %s\n", proposition);
+
+            while (verif_proposition(proposition) == 0)
+            {
+                printf("Proposition incorecte\n");
+                fscanf(input, "%s", proposition);
+            }
+            essai--;
+            if (argc > 1) 
+            {//Read from file
+                if (fscanf(input, "%s", result) != 1) 
+                {
+                    break;
+                }
+            printf("Result (file) : %s\n", result);
+            }
+        
+            printf("%s\n", compute_result(solution,proposition,result));
+        
+            if ((*(result + PIN - 1 )) == 88) // Si le dernier caractère de la chaine de caractère 'result' est un 'X' alors le joueur a trouvé la bonne combinaison.
+            {
+                printf ("Victoire\n");
                 break;
             }
+            printf("Calcul du score : %d\n", compute_score(result));
+            printf("Nombre d'essai restant: %d\n", essai);
         }
-        else if (mode_jeu == 2)
-        {
-            machine_random(proposition);
-        }
-        else
-        {
 
+        if (argc>1) {
+            fclose(input);
         }
-        
-        printf("Proposition : %s\n", proposition);
-
-        while (verif_proposition(proposition) == 0)
-        {
-            printf("Proposition incorecte\n");
-            fscanf(input, "%s", proposition);
-        }
-        essai--;
-        if (argc > 1) 
-        {//Read from file
-            if (fscanf(input, "%s", result) != 1) 
-            {
-                break;
-            }
-        printf("Result (file) : %s\n", result);
-        }
-        
-        printf("%s\n", compute_result(solution,proposition,result));
-        
-        if ((*(result + PIN - 1 )) == 88) // Si le dernier caractère de la chaine de caractère 'result' est un 'X' alors le joueur a trouvé la bonne combinaison.
-        {
-            printf ("Victoire\n");
-            break;
-        }
-        printf("Calcul du score : %d\n", compute_score(result));
-        printf("Nombre d'essai restant: %d\n", essai);
+        return 0;
     }
-
-    if (argc>1) {
-        fclose(input);
-    }
-    return 0;
 }
