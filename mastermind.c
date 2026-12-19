@@ -163,3 +163,77 @@ int main(int argc, char* argv[]) {
     {
         *(solution + i) = 48 + rand()%VALUE;
     }
+    
+    if (argc > 1) { //If filename specified
+        input = fopen(argv[1],"r");
+        if (!input) {
+            printf("File incorrect %s\n", argv[1]);
+            return 1;
+        }
+    }
+
+
+    /*if (fscanf(input, "%s", solution) != 1) {
+        fprintf(stderr, "Error: missing solution\n");
+        return 1;
+    }*/
+    printf("Solution: %s\n", solution);
+
+    int essai = CHANCES;
+    int mode_jeu = 1;
+
+    printf("Choisissez votre mode de jeu,\n 1: Résolution manuelle\n 2: Résolution aléatoire\n 3: Résolution optimal\n");
+    fscanf(input, "%d", &mode_jeu);
+
+    for (int i=0; i<CHANCES; i++) {
+    
+        // fscanf returns the number of read elements: stop at the end of file
+        if (mode_jeu == 1)
+        {
+            if (fscanf(input, "%s", proposition) != 1) 
+            {
+                break;
+            }
+        }
+        else if (mode_jeu == 2)
+        {
+            machine_random(proposition);
+        }
+        else
+        {
+
+        }
+        
+        printf("Proposition : %s\n", proposition);
+
+        while (verif_proposition(proposition) == 0)
+        {
+            printf("Proposition incorecte\n");
+            fscanf(input, "%s", proposition);
+        }
+        essai--;
+        if (argc > 1) 
+        {//Read from file
+            if (fscanf(input, "%s", result) != 1) 
+            {
+                break;
+            }
+        printf("Result (file) : %s\n", result);
+        }
+        
+        printf("%s\n", compute_result(solution,proposition,result));
+        
+        if ((*(result + PIN - 1 )) == 88) // Si le dernier caractère de la chaine de caractère 'result' est un 'X' alors le joueur a trouvé la bonne combinaison.
+        {
+            printf ("Victoire\n");
+            break;
+        }
+        printf("Calcul du score : %d\n", compute_score(result));
+        printf("Nombre d'essai restant: %d\n", essai);
+    }
+
+    if (argc>1) {
+        fclose(input);
+    }
+    return 0;
+}
