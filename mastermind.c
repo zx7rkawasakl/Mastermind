@@ -165,18 +165,18 @@ int meilleure_proposition(int cand[])
     char C[PIN + 1];
     char res[PIN + 1];
     int nb_cand = 0;
-    int dernier = 0;
+    int k = 0;
     for (int i = 0; i < NB_COMB; i++)
     {
         if (*(cand + i) == 1) // recherche du dernier candidat
         {
             nb_cand++;
-            dernier = i;
+            k = i;
         }
     }
     if (nb_cand == 1) // si il reste 1 seul candidat alors on le renvoie
     {
-        return dernier;
+        return k;
     }
 
     int TAB[NB_COMB][10 * PIN + 1]; // score max + 1 = 10 * PIN + 1
@@ -295,7 +295,7 @@ int main(int argc, char* argv[]) {
     }
     else if (mode_jeu == 4)
     {
-        int nb = machine_optimal(proposition,solution,result);
+        int nb = machine_optimal(proposition,solution,result); // meme chose pour ce mode de jeu
         printf("Solution trouvée en : %d essai\n", nb);
     }
     else
